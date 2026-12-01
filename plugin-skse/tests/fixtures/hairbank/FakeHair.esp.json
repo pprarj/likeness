@@ -1,0 +1,20 @@
+{
+	"stringList" :
+	{
+		"6st" : [ "0PixieBob", "0Taffy" ],
+		"8st" : [ "0Alice", " 0Aura " ],
+		"13st" : [ "0TifaLong", "0TitaniumPB" ],
+		"11br" : [ "0Titanium" ],
+		"10po" : [ "0Cotton" ],
+		"9bm" : [ "0Ragnar" ],
+		"versionstring" : [ "not a stage key" ],
+		"99st" : [ "stage out of range" ],
+		"7xx" : [ "unknown category" ]
+	}
+}
+
+;
+; Trailing comment block, same shape as the real YPS bank files
+; ("KS Hairdo's.esp.json" carries the stage legend here) - the loader
+; must cut the text down to the top-level object before parsing.
+;

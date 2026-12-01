@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Likeness Prompter</title>
+<style>
+  :root {
+    --bg: #14161a;
+    --panel: #1d2027;
+    --panel-border: #2c303a;
+    --text: #e6e8ec;
+    --text-dim: #9aa1ad;
+    --accent: #c9a24b;
+    --accent-dim: #7d6733;
+    --danger: #d16a6a;
+    --ok: #6ec089;
+    --mono: "Consolas", "Cascadia Mono", "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Tahoma, sans-serif;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px 0; }
+  .sub { color: var(--text-dim); margin: 0 0 24px 0; font-size: 14px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 18px;
+    margin-bottom: 18px;
+  }
+  .panel h2 {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-dim);
+    margin: 0 0 14px 0;
+  }
+  .drop {
+    border: 2px dashed var(--panel-border);
+    border-radius: 8px;
+    padding: 28px;
+    text-align: center;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .drop.drag-over { border-color: var(--accent); color: var(--text); }
+  .drop img {
+    max-width: 100%;
+    max-height: 320px;
+    border-radius: 6px;
+    display: block;
+    margin: 0 auto 10px auto;
+  }
+  input[type="file"] { display: none; }
+  label.field { display: block; margin-bottom: 12px; }
+  label.field .name {
+    display: block;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+  input[type="text"], input[type="password"], select, textarea {
+    width: 100%;
+    background: #10121600;
+    background-color: #0e1013;
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 9px 10px;
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  textarea { resize: vertical; min-height: 90px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .row > label.field { flex: 1; min-width: 220px; }
+  .checkline {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin: 10px 0 4px 0;
+  }
+  .checkline input { margin-top: 3px; }
+  .checkline.warn { color: var(--danger); }
+  button {
+    background: var(--accent);
+    color: #1a1a1a;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 18px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  button:disabled { background: var(--accent-dim); cursor: not-allowed; color: #33322b; }
+  button.secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    font-weight: 400;
+  }
+  .status { font-size: 13px; margin-top: 10px; min-height: 18px; }
+  .status.ok { color: var(--ok); }
+  .status.err { color: var(--danger); }
+  .status.busy { color: var(--accent); }
+  .output-actions { display: flex; gap: 10px; margin-top: 10px; }
+  .disclaimer {
+    font-size: 12px;
+    color: var(--text-dim);
+    border-left: 3px solid var(--accent-dim);
+    padding: 8px 12px;
+    background: #0e1013;
+    border-radius: 0 6px 6px 0;
+  }
+  .footer {
+    font-size: 12px;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: 28px;
+  }
+  details summary { cursor: pointer; color: var(--text-dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Likeness Prompter</h1>
+  <p class="sub">Turn a reference image into a text description you can paste into Likeness's Describe box. This tool does not talk to Skyrim, does not read your saves, and never writes a preset by itself - it only produces text you review and copy.</p>
+
+  <div class="disclaimer">
+    This is a broad, lossy palette/proportion reference tool, not a photo-to-face cloning tool. The description it produces is generic ("pale skin, high cheekbones, auburn hair") and deliberately drops the detail a face would need to be reconstructed from text alone. Always read the description before pasting it - you are the one deciding what goes into the game, every time.
+  </div>
+
+  <div class="panel">
+    <h2>1. Image</h2>
+    <div class="drop" id="drop">
+      <div id="dropContent">Drag and drop an image here, or click to choose a file.</div>
+    </div>
+    <input type="file" id="fileInput" accept="image/*">
+  </div>
+
+  <div class="panel">
+    <h2>2. Backend</h2>
+    <div class="row">
+      <label class="field">
+        <span class="name">Endpoint (OpenAI-compatible chat completions URL)</span>
+        <input type="text" id="endpoint" value="http://127.0.0.1:11434/v1/chat/completions">
+      </label>
+      <label class="field">
+        <span class="name">Model</span>
+        <input type="text" id="model" value="qwen2.5vl">
+      </label>
+    </div>
+    <label class="field">
+      <span class="name">API key (only needed for a paid/cloud endpoint - left empty for local Ollama)</span>
+      <input type="password" id="apiKey" value="" autocomplete="off">
+    </label>
+    <div class="checkline" id="externalWarnLine" style="display:none;">
+      <input type="checkbox" id="allowExternal">
+      <span>This endpoint is not on this machine (not loopback). I understand the image will be uploaded to it, under that provider's own terms - I want to proceed.</span>
+    </div>
+    <details>
+      <summary>Which backend should I use?</summary>
+      <p class="sub" style="margin-top:8px;">
+      Default: a local <b>Ollama</b> server with a vision model (<code>ollama pull qwen2.5vl</code>, the recommended one; <code>ollama pull llava</code> is a smaller/faster alternative that tends to catch fewer details) - nothing leaves your machine. If your browser cannot reach it, Ollama may need <code>OLLAMA_ORIGINS</code> set to allow a page opened from disk to call it (see the README next to this file). For a paid/cloud vision endpoint (OpenAI, Anthropic, etc.), fill in the endpoint, model and key from that provider's console - see the Likeness Nexus article "Using a paid API" for the same setup on the mod's own LLM parser, the accounts work the same way.
+      </p>
+    </details>
+  </div>
+
+  <div class="panel">
+    <h2>3. Generate</h2>
+    <button id="generateBtn" disabled>Describe image</button>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="panel" id="resultPanel" style="display:none;">
+    <h2>4. Description</h2>
+    <textarea id="resultText" readonly></textarea>
+    <div class="output-actions">
+      <button id="copyBtn">Copy</button>
+      <button class="secondary" id="clearBtn">Clear</button>
+    </div>
+  </div>
+
+  <p class="footer">Likeness Prompter - optional companion tool, not required to use Likeness. Author: Awrawra.</p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var SYSTEM_PROMPT =
+    "You describe a person's face, hair and skin in plain English for a Skyrim " +
+    "character generator called Likeness. Output ONLY a short comma-separated " +
+    "list of descriptive phrases - no prose, no sentences, no JSON, no code " +
+    "fences, no preamble. This is a loose palette/proportion reference, not an " +
+    "exact reconstruction - favor common, generic phrasing over precise detail.\n" +
+    "Cover, only when visible in the image:\n" +
+    "- apparent sex (man / woman) if clear, otherwise omit\n" +
+    "- hair color as \"<color> hair\" with the color word IMMEDIATELY before " +
+    "the word hair (\"brown hair\", never a floating \"brown\"), using one " +
+    "of: blond, blonde, red, ginger, auburn, grey, gray, silver, white, " +
+    "black, brown\n" +
+    "- hair length using one of: very long, long, medium length, shoulder " +
+    "length, short\n" +
+    "- hair style if visible: wavy, straight, curly, braided, ponytail, mohawk\n" +
+    "- eye color as \"<color> eyes\" using one of: blue, green, grey, brown, " +
+    "hazel, amber - only when clearly visible, omit if in doubt\n" +
+    "- skin tone: pale, fair, tan, dark\n" +
+    "- shape descriptors, only the ones you are genuinely confident about - " +
+    "do not force a pick on an axis that looks average or ambiguous, and " +
+    "never default to the stronger-sounding option just to give an answer: " +
+    "strong jaw / soft jaw, wide jaw / narrow jaw, high cheekbones, " +
+    "wide mouth / narrow mouth, full lips / thin lips, " +
+    "wide nose / narrow nose, hooked nose / upturned nose / button nose, " +
+    "big eyes / small eyes, almond eyes / round eyes, hooded eyes, " +
+    "thick eyebrows / thin eyebrows, arched brows, " +
+    "sunken cheeks / chubby cheeks, pointed chin / round chin, " +
+    "long face / round face\n" +
+    "- visible marks, only if clearly present: light freckles / freckles / " +
+    "heavy freckles, scars\n" +
+    "- for a woman, makeup only if clearly worn: lipstick with its color " +
+    "right before the word (\"red lipstick\"), eyeliner, blush\n" +
+    "- for a man, facial hair only if present: stubble, mustache, goatee, " +
+    "beard, full beard, sideburns - for a clean-shaven face just omit this, " +
+    "never state the absence\n" +
+    "Never guess ethnicity, age, or identity. Never name or attempt to identify " +
+    "the person. If the image is not a clear photo/portrait of a face, say so " +
+    "in one short sentence instead of inventing a description.";
+
+  var dropEl = document.getElementById("drop");
+  var dropContentEl = document.getElementById("dropContent");
+  var fileInputEl = document.getElementById("fileInput");
+  var endpointEl = document.getElementById("endpoint");
+  var modelEl = document.getElementById("model");
+  var apiKeyEl = document.getElementById("apiKey");
+  var allowExternalEl = document.getElementById("allowExternal");
+  var externalWarnLineEl = document.getElementById("externalWarnLine");
+  var generateBtn = document.getElementById("generateBtn");
+  var statusEl = document.getElementById("status");
+  var resultPanelEl = document.getElementById("resultPanel");
+  var resultTextEl = document.getElementById("resultText");
+  var copyBtn = document.getElementById("copyBtn");
+  var clearBtn = document.getElementById("clearBtn");
+
+  var imageDataUrl = null;
+
+  // Mirrors LlmCore::IsLoopbackEndpoint (plugin-skse/src/Core/LlmCore.cpp) -
+  // same privacy gate logic, reimplemented client-side for this standalone
+  // tool. Anything that is not loopback requires the explicit checkbox.
+  function isLoopbackEndpoint(url) {
+    var m = /^https?:\/\/([^\/]+)/i.exec(url || "");
+    if (!m) { return false; }
+    var authority = m[1].toLowerCase();
+    var at = authority.lastIndexOf("@");
+    if (at !== -1) { authority = authority.substring(at + 1); }
+    var host = authority;
+    if (host.charAt(0) === "[") {
+      var close = host.indexOf("]");
+      host = close === -1 ? host : host.substring(0, close + 1);
+    } else {
+      var colon = host.indexOf(":");
+      if (colon !== -1) { host = host.substring(0, colon); }
+    }
+    if (host === "localhost" || host === "[::1]") { return true; }
+    if (host.indexOf("127.") === 0) {
+      return /^[0-9.]+$/.test(host);
+    }
+    return false;
+  }
+
+  function updateExternalWarning() {
+    var loopback = isLoopbackEndpoint(endpointEl.value);
+    externalWarnLineEl.style.display = loopback ? "none" : "flex";
+    if (loopback) { allowExternalEl.checked = false; }
+    updateGenerateEnabled();
+  }
+
+  function updateGenerateEnabled() {
+    var loopback = isLoopbackEndpoint(endpointEl.value);
+    var ok = !!imageDataUrl && (loopback || allowExternalEl.checked);
+    generateBtn.disabled = !ok;
+  }
+
+  endpointEl.addEventListener("input", updateExternalWarning);
+  allowExternalEl.addEventListener("change", updateGenerateEnabled);
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text || "";
+    statusEl.className = "status" + (kind ? " " + kind : "");
+  }
+
+  function loadFile(file) {
+    if (!file || file.type.indexOf("image/") !== 0) {
+      setStatus("That is not an image file.", "err");
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      imageDataUrl = e.target.result;
+      dropContentEl.innerHTML = "";
+      var img = document.createElement("img");
+      img.src = imageDataUrl;
+      dropContentEl.appendChild(img);
+      var hint = document.createElement("div");
+      hint.textContent = "Click to choose a different image.";
+      dropContentEl.appendChild(hint);
+      setStatus("", "");
+      updateGenerateEnabled();
+    };
+    reader.onerror = function () {
+      setStatus("Could not read that file.", "err");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  dropEl.addEventListener("click", function () { fileInputEl.click(); });
+  fileInputEl.addEventListener("change", function () {
+    if (fileInputEl.files && fileInputEl.files[0]) {
+      loadFile(fileInputEl.files[0]);
+    }
+  });
+  dropEl.addEventListener("dragover", function (e) {
+    e.preventDefault();
+    dropEl.classList.add("drag-over");
+  });
+  dropEl.addEventListener("dragleave", function () {
+    dropEl.classList.remove("drag-over");
+  });
+  dropEl.addEventListener("drop", function (e) {
+    e.preventDefault();
+    dropEl.classList.remove("drag-over");
+    var file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) { loadFile(file); }
+  });
+
+  function buildRequestBody() {
+    return {
+      model: modelEl.value.trim(),
+      stream: false,
+      temperature: 0.2,
+      max_tokens: 300,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Describe this character for Likeness." },
+            { type: "image_url", image_url: { url: imageDataUrl } }
+          ]
+        }
+      ]
+    };
+  }
+
+  function extractContent(body) {
+    try {
+      var parsed = JSON.parse(body);
+      var choice = parsed.choices && parsed.choices[0];
+      var content = choice && choice.message && choice.message.content;
+      if (typeof content === "string") { return content; }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  generateBtn.addEventListener("click", function () {
+    if (!imageDataUrl) { return; }
+    var url = endpointEl.value.trim();
+    var loopback = isLoopbackEndpoint(url);
+    if (!loopback && !allowExternalEl.checked) {
+      setStatus("Refusing to send the image off this machine without the checkbox above.", "err");
+      return;
+    }
+
+    generateBtn.disabled = true;
+    setStatus("Sending image to the model... this can take a while on the first local request (model cold start).", "busy");
+
+    var headers = { "Content-Type": "application/json" };
+    var key = apiKeyEl.value.trim();
+    if (key) { headers["Authorization"] = "Bearer " + key; }
+
+    fetch(url, {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify(buildRequestBody())
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        if (!res.ok) {
+          throw new Error("HTTP " + res.status + " - " + text.substring(0, 300));
+        }
+        return text;
+      });
+    }).then(function (text) {
+      var content = extractContent(text);
+      if (!content) {
+        throw new Error("Response did not contain the expected choices[0].message.content field.");
+      }
+      resultTextEl.value = content.trim();
+      resultPanelEl.style.display = "block";
+      setStatus("Done. Review the text below before pasting it into Likeness.", "ok");
+    }).catch(function (err) {
+      setStatus("Request failed: " + err.message +
+        " - if this is a local Ollama endpoint, check that Ollama is running " +
+        "and that OLLAMA_ORIGINS allows this page (see README).", "err");
+    }).finally(function () {
+      updateGenerateEnabled();
+    });
+  });
+
+  copyBtn.addEventListener("click", function () {
+    resultTextEl.select();
+    navigator.clipboard.writeText(resultTextEl.value).then(function () {
+      setStatus("Copied to clipboard.", "ok");
+    }).catch(function () {
+      setStatus("Could not use the clipboard API - select the text and copy manually (Ctrl+C).", "err");
+    });
+  });
+
+  clearBtn.addEventListener("click", function () {
+    resultTextEl.value = "";
+    resultPanelEl.style.display = "none";
+  });
+
+  updateExternalWarning();
+})();
+</script>
+</body>
+</html>

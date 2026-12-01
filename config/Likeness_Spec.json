@@ -1,0 +1,20 @@
+{
+  "spec": 1,
+  "identity": { "race": "nord", "sex": "female", "weight": 40 },
+  "shape": {
+    "descriptors": { "jaw_strength": 0.4, "cheekbone_height": 0.5, "lip_fullness": 0.3 }
+  },
+  "parts": {
+    "hair": { "keywords": ["long"] },
+    "eyes": { "keywords": ["blue"] },
+    "brows": { "keywords": ["09"] }
+  },
+  "colors": { "hair": "blond", "skin": "pale" },
+  "makeup": {
+    "lips": { "color": "red", "intensity": 0.5 },
+    "eyeliner": { "color": "black", "intensity": 0.8 }
+  },
+  "marks": {
+    "warpaint": { "keywords": ["nord"], "color": "#2244AA", "intensity": 0.0 }
+  }
+}

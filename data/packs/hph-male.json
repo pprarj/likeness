@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "hph-male",
+  "priority": 10,
+  "vocabulary": false,
+  "comment": "Derived statistics of 27 HPH male presets (corpus round 3, p10..p90, n >= 5 per slider). Signs are assumptions (V030).",
+  "activation": {"sex": "male", "plugins_any": ["high poly head", "hph"]},
+  "extended": [
+    {"descriptor": "nose_width", "slider": "EFM_Nose_Wing_Thickness", "scale": 2.2, "limit": 1.95},
+    {"descriptor": "eye_shape", "slider": "EFM_Eyes_Outer_Height", "scale": 2.09, "limit": 2.12},
+    {"descriptor": "brow_height", "slider": "CME_BrowUpDown", "scale": 0.96, "limit": 1.2},
+    {"descriptor": "eye_shape", "slider": "CME_EyesSlope", "scale": 0.39, "limit": 0.41},
+    {"descriptor": "cheekbone_prominence", "slider": "EFM_Cheek_Shape", "scale": 2.22, "limit": 2.39},
+    {"descriptor": "nose_height", "slider": "EFM_Nose_Wing_Height", "scale": 2.1, "limit": 1.94},
+    {"descriptor": "jaw_width", "slider": "CME_JawWidth", "scale": 1.04, "limit": 1.43},
+    {"descriptor": "brow_arch", "slider": "NSK_BrowAngle", "scale": 0.39, "limit": 0.34}
+  ],
+  "limits": [
+    {"slider": "CME_CheeksBlow", "limit": 0.59},
+    {"slider": "CME_EyeballSize", "limit": 1.07},
+    {"slider": "CME_EyesSize", "limit": 0.79},
+    {"slider": "EFM_Cheek_Depth", "limit": 2.46},
+    {"slider": "EFM_Cheek_Height", "limit": 2.07},
+    {"slider": "EFM_Cheek_Width", "limit": 1.24},
+    {"slider": "EFM_Chin_Shape", "limit": 2.75},
+    {"slider": "EFM_Chin_Width", "limit": 1.95},
+    {"slider": "EFM_Eyelid_Lower", "limit": 3.0},
+    {"slider": "EFM_Jaw_Shape", "limit": 2.52},
+    {"slider": "EFM_Jaw_Width", "limit": 2.16},
+    {"slider": "EFM_Nose_Width", "limit": 1.9},
+    {"slider": "EFM_Tubercle_Upper_Height", "limit": 2.93},
+    {"slider": "NSK_CheekShape", "limit": 1.61}
+  ],
+  "known": ["ECE_ChinBackForward"]
+}

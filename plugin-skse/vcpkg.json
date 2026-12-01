@@ -1,0 +1,12 @@
+{
+    "name": "likeness",
+    "version-string": "1.3.0",
+    "description": "Likeness - description-driven RaceMenu chargen preset generator",
+    "builtin-baseline": "fc3f61366102c1f0d4547c06d03c523bb18c13a7",
+    "dependencies": [
+        "directxtk",
+        "nlohmann-json",
+        "rapidcsv",
+        "spdlog"
+    ]
+}

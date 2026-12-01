@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "cveo",
+  "priority": 10,
+  "vocabulary": false,
+  "comment": "Derived statistics, 12 presets (corpus round 3). Only the lash length; the other LDD_ sliders sit at quantization noise.",
+  "activation": {"sliders_any": ["LDD_CVEO_GeneralLashLength"]},
+  "extended": [
+    {"descriptor": "lash_length", "slider": "LDD_CVEO_GeneralLashLength", "scale": 0.29, "limit": 0.39}
+  ]
+}

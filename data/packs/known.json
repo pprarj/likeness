@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "known",
+  "priority": 5,
+  "vocabulary": false,
+  "comment": "Namespaces with no calibrated scale: argonian AC_ (n 1-3 per slider) and the per-namespace ear sliders *Goam_ (one source). Never moved, not even by token matching.",
+  "activation": {},
+  "known": ["AC_", "*Goam_"]
+}

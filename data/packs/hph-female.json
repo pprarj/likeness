@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "hph-female",
+  "priority": 10,
+  "vocabulary": false,
+  "comment": "Derived statistics of 52 HPH female presets (corpus round 3, p10..p90, n >= 5 per slider). Signs are assumptions (V030).",
+  "activation": {"sex": "female", "plugins_any": ["high poly head", "hph"]},
+  "extended": [
+    {"descriptor": "brow_arch", "slider": "CME_BrowSlope", "scale": 0.39, "limit": 0.56},
+    {"descriptor": "eyelid_droop", "slider": "CME_UpperEyesHeight", "scale": 0.53, "limit": 0.53},
+    {"descriptor": "eye_shape", "slider": "CME_EyesSlope", "scale": 0.35, "limit": 0.36},
+    {"descriptor": "mouth_height", "slider": "CME_MouthHeight", "scale": 0.27, "limit": 0.3},
+    {"descriptor": "cheekbone_prominence", "slider": "EFM_Cheek_Shape", "scale": 1.37, "limit": 1.51},
+    {"descriptor": "lash_length", "slider": "CME_EyelashLength", "scale": 0.64, "limit": 0.73},
+    {"descriptor": "brow_height", "slider": "EFM_Brow_Height", "scale": 1.69, "limit": 2.65},
+    {"descriptor": "eyelid_droop", "slider": "CME_LowerEyesHeight", "scale": 0.52, "limit": 0.67},
+    {"descriptor": "eyelid_droop", "slider": "EFM_Eyes_Lower_Height", "scale": 1.06, "limit": 1.49},
+    {"descriptor": "brow_arch", "slider": "NSK_BrowAngle", "scale": 0.37, "limit": 0.48}
+  ],
+  "limits": [
+    {"slider": "CME_EyeballSize", "limit": 2.08},
+    {"slider": "CME_EyesSize", "limit": 0.81},
+    {"slider": "EFM_Cheek_Depth", "limit": 1.66},
+    {"slider": "EFM_Cheek_Height", "limit": 3.32},
+    {"slider": "EFM_Chin_Shape", "limit": 3.0},
+    {"slider": "EFM_Eyeball_Size", "limit": 1.13},
+    {"slider": "EFM_Eyelid_Lower", "limit": 2.61},
+    {"slider": "EFM_Nose_Bridge_Depth", "limit": 2.75},
+    {"slider": "EFM_Tubercle_Upper_Height", "limit": 1.94},
+    {"slider": "EFM_Tubercle_Upper_Thickness", "limit": 1.51}
+  ]
+}

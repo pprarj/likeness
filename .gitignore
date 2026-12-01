@@ -1,0 +1,38 @@
+# This repository holds SOURCE. Build output is produced from it and is not
+# committed here by accident: a release archive carries the binaries.
+
+# Native build
+build/
+out/
+*.dll
+*.pdb
+*.lib
+*.exp
+*.ilk
+vcpkg_installed/
+.vs/
+CMakeSettings.json
+*.user
+
+# Plugin data - distributed in the release archive
+*.esp
+*.esl
+*.esm
+*.bsa
+
+# Backups
+*.bak
+*.bak[0-9]*
+
+# Test fixtures that are third-party material or of unrecorded origin: they stay
+# on disk for local runs, and the tests skip with a message when they are absent.
+plugin-skse/tests/fixtures/*.jslot
+plugin-skse/tests/fixtures/racemenu_*.ini
+
+# Third-party header that is not redistributed here. It is copied from the
+# installed mod it belongs to; see plugin-skse/extern/ORIGEM.md.
+plugin-skse/extern/skee-modderresource/
+
+# Third-party .tri / morphs.ini / slider ini (EFM, High Poly Head, vanilla chargen); origins in the project notes.
+plugin-skse/tests/fixtures/tri/
+build-l1/

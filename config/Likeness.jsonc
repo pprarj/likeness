@@ -1,0 +1,114 @@
+{
+  // Likeness configuration. This file is optional - delete it and the
+  // defaults below apply. Comments are tolerated by the loader.
+  //
+  // A second file, Likeness.settings.json, sits next to this one and is read
+  // AFTER it: a key written there wins over the same key here. Other mods
+  // (Lifecast's settings page) write it for you; this file and its comments
+  // are never touched. To go back to what is written here, delete the key from
+  // Likeness.settings.json, or delete the whole file.
+
+  // Key that opens and closes the Likeness panel while RaceMenu is on
+  // screen. Write the key name, in quotes. Default: "Numpad2".
+  //
+  // Accepted names (case does not matter, and you may write them with
+  // spaces or underscores - "Numpad 2", "left_shift" and "LeftShift" are
+  // all the same key):
+  //
+  //   Escape  Tab  CapsLock  Space  Enter  Backspace
+  //   F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12
+  //   A .. Z
+  //   1 2 3 4 5 6 7 8 9 0            (the number row, not the numpad)
+  //   Tilde  Minus  Equals  LeftBracket  RightBracket  Backslash
+  //   Semicolon  Apostrophe  Comma  Period  Slash
+  //   LeftShift  RightShift  LeftControl  RightControl  LeftAlt  RightAlt
+  //   Home  End  PageUp  PageDown  Insert  Delete
+  //   UpArrow  DownArrow  LeftArrow  RightArrow
+  //   NumLock  ScrollLock
+  //   Numpad0 .. Numpad9
+  //   NumpadPlus  NumpadMinus  NumpadMultiply  NumpadDivide
+  //   NumpadDecimal  NumpadEnter
+  //
+  // Short forms also work: esc, return, ctrl, shift, alt, up, down, left,
+  // right, pgup, pgdn, ins, del, num0 .. num9.
+  //
+  // Pick something you do not already use. Two cautions worth knowing:
+  //   - a letter or number-row key will ALSO fire while you are typing in
+  //     the panel's own text boxes, which closes the panel mid-sentence.
+  //     Numpad and function keys avoid that entirely - that is why the
+  //     default is a numpad key.
+  //   - any numpad key is fine: Likeness' internal test keys are off
+  //     (see "benchKeys" below), and the panel key always comes first.
+  //
+  // If the name is misspelled, Likeness keeps the default and says so in
+  // Likeness.log - the panel is never left without a key.
+  //
+  // Advanced: a raw DirectInput scancode number still works here too, with
+  // or without quotes ("0x50" or 80).
+  "overlayHotkey": "Numpad2",
+
+  // Internal test keys from Likeness' development (Numpad * - + 0 1 7 8 9).
+  // They write to your character's face and to files outside the panel, so
+  // they stay OFF. Leave this false; true is only for testing Likeness
+  // itself. Loads once at game start.
+  "benchKeys": false,
+
+  // Which UI framework draws the panel: "auto", "prisma" or "magelight".
+  // Default: "auto" - the first of Magelight UI, then Prisma UI, whose
+  // page is installed and whose framework is loaded. Typing in the panel's
+  // text box is the reason Magelight comes first: it does not hand the
+  // keys you type to other mods' hotkeys. Force one only to compare them;
+  // if the forced one is not loaded, the overlay stays off and the log
+  // ("[panel] backend: ...") says why. Loads once at game start.
+  //
+  // overlayPauseGame, overlayDisableFocusMenu and overlayUnfocusOnClose
+  // below belong to PrismaUI's Focus()/Unfocus() calls and do nothing on
+  // Magelight, whose own keyboard mode takes none of them.
+  "backend": "auto",
+
+  // Where the hotkey opens Likeness: "auto" or "standalone". Default:
+  // "auto" - when another mod that embeds Likeness (Lifecast) is installed
+  // and has its Likeness section ready, the hotkey shows that section; if it
+  // cannot, or there is no such mod, the hotkey opens Likeness's own panel.
+  // "standalone" always opens Likeness's own panel. Loads once at game start.
+  "panel": "auto",
+
+  // Passed to PrismaUI Focus() when the overlay opens. RaceMenu already
+  // pauses the game, so pausing again is normally pointless.
+  "overlayPauseGame": false,
+
+  // Passed to PrismaUI Focus(). Both values were tested in game: no
+  // observable difference. Kept exposed for future framework versions;
+  // default false.
+  "overlayDisableFocusMenu": false,
+
+  // When true (default) the overlay only opens while RaceMenu is on screen.
+  // Set false to open it anywhere (useful only for debugging the view).
+  "overlayRequireRaceMenu": true,
+
+  // KNOWN LIMITATION: PrismaUI has no focus stack, so when "RaceMenu -
+  // Prisma UI" is open underneath, closing the Likeness panel strands its
+  // cursor NO MATTER what this flag is set to (all 4 combinations tested
+  // in game). Recovery: press F4 twice (to native RaceMenu and back), or
+  // toggle the Likeness hotkey. true (default) is the least-bad mode:
+  // false leaves the keyboard routed to the hidden Likeness view. Likeness
+  // is fully functional without RaceMenu - Prisma UI installed.
+  "overlayUnfocusOnClose": true,
+
+  // ---- Parser: free-text description -> spec ----
+  // NOTE: like every key in this file, parser settings load ONCE at game
+  // start - edit with the game closed.
+  "parserMode": "rules",
+  "parserEndpoint": "http://127.0.0.1:11434/v1/chat/completions",
+  "parserModel": "llama3.1",
+  "parserApiKey": "",
+  "parserAllowExternal": false,
+
+  // 180000 (3 min) by default: a local server's FIRST request after it
+  // starts (or after its idle keep-alive window - Ollama unloads the model
+  // after 5 minutes idle by default) pays model-load time on top of
+  // generation time - measured about 23s for a cold Ollama in testing.
+  // Requests are non-streaming (one full response), so the whole wait
+  // happens inside one blocking call. Raise further for slower hardware.
+  "parserTimeoutMs": 180000
+}

@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Likeness</title>
+<style>
+  /* Likeness overlay - Prisma UI / Magelight UI view, two panes (K10m, D130):
+     input on the left, the result on the right, Save As and Close below.
+     The page background stays fully transparent so the RaceMenu underneath
+     remains visible; only the panel paints pixels. ASCII only. */
+  :root {
+    --panel-bg: rgba(12, 22, 17, 0.94);
+    --panel-border: rgba(160, 230, 185, 0.14);
+    --text: #f1f5f2;
+    --text-dim: #9bb0a2;
+    --accent: #8fd9a0;
+    --warn: #d6b25e;
+    --bad: #d07070;
+    --field-bg: rgba(255, 255, 255, 0.04);
+    --row-hover: rgba(255, 255, 255, 0.05);
+    --scrollbar-thumb: rgba(255, 255, 255, 0.28);
+    --scrollbar-track: rgba(255, 255, 255, 0.04);
+    --font: "Segoe UI", system-ui, sans-serif;
+    --mono: Consolas, "Courier New", monospace;
+    --gap: 8px;
+    --text-size: 12.5px;
+    --title-size: 22px;
+    --section-title-size: 14px;
+    --group-size: 12px;
+
+    --left-pane: 292px;
+
+    --duration-stagger: 40ms;
+    --duration-quick: 150ms;
+    --duration-fast: 250ms;
+    --duration-slow: 400ms;
+    --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in-out: ease-in-out;
+    --distance-micro: 4px;
+    --distance-base: 8px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+  ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 5px; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    overflow: hidden;
+  }
+
+  #panel {
+    position: absolute; left: 0; top: 0; bottom: 0;
+    /* The preview's 700px at 1920; never under 560px, so the result pane
+       keeps room at 1280x720. The plain 700px stays if the engine drops
+       the second declaration (min/max are what the Lifecast's panel uses). */
+    width: 700px;
+    width: max(560px, min(40vw, 760px));
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    background: var(--panel-bg);
+    border-right: 1px solid var(--panel-border);
+    font-size: var(--text-size);
+    animation: panel-in var(--duration-slow) var(--ease-smooth-out) both;
+  }
+  @keyframes panel-in {
+    from { opacity: 0; transform: translateX(calc(var(--distance-base) * -1)); }
+    to { opacity: 1; transform: none; }
+  }
+
+  #titlebar {
+    display: flex; align-items: baseline; gap: 10px;
+    padding: 12px 18px 10px;
+    border-bottom: 1px solid var(--panel-border);
+  }
+  #titlebar h1 {
+    font-size: var(--title-size); font-weight: 700;
+    letter-spacing: 0.02em; color: var(--accent);
+  }
+  #version { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+  /* The status line wraps: some messages are a paragraph long and must be
+     read whole (the "never parsed" guard, a parser error). */
+  #status {
+    margin-left: auto; min-width: 0;
+    font-size: 12px; line-height: 1.4; text-align: right;
+    color: var(--text);
+  }
+  #status.is-wait { color: var(--text-dim); }
+  #status.is-bad { color: var(--bad); }
+
+  #panes {
+    display: grid;
+    grid-template-columns: var(--left-pane) minmax(0, 1fr);
+    min-height: 0;
+  }
+  .pane { min-height: 0; padding: 12px 14px; }
+  #input {
+    display: flex; flex-direction: column; gap: var(--gap);
+    border-right: 1px solid var(--panel-border);
+  }
+  #result { overflow-y: auto; padding-bottom: 20px; }
+
+  .group-heading {
+    font-size: var(--group-size); font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent);
+    display: flex; align-items: baseline; gap: 8px;
+  }
+  .group-heading .step {
+    font-size: 11px; font-weight: 700; color: rgb(12, 22, 17);
+    background: var(--accent); border-radius: 3px; padding: 0 5px;
+    letter-spacing: 0;
+  }
+  .group-heading .hint {
+    margin-left: auto; font-size: 11px; font-weight: 400;
+    letter-spacing: 0; text-transform: none; color: var(--text-dim);
+  }
+  .group-gap { margin-top: 10px; }
+
+  .field, .area {
+    width: 100%;
+    font-family: var(--font); font-size: 13px;
+    color: var(--text);
+    background: var(--field-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    padding: 6px 8px;
+    outline: none;
+    transition: border-color var(--duration-quick) var(--ease-in-out);
+  }
+  .field:focus, .area:focus { border-color: var(--accent); }
+  .area { resize: none; line-height: 1.4; }
+  #describe { flex: 0 0 auto; height: 104px; }
+  #spec {
+    flex: 1 1 auto; min-height: 120px;
+    font-family: var(--mono); font-size: 12px; line-height: 1.38;
+    white-space: pre; color: #d9ebde;
+  }
+  ::placeholder { color: rgba(155, 176, 162, 0.6); }
+
+  .row { display: flex; gap: 6px; align-items: center; }
+
+  button {
+    white-space: nowrap; font-family: var(--font); font-size: 12px;
+    color: var(--text); background: transparent;
+    border: 1px solid var(--panel-border); border-radius: 4px;
+    padding: 5px 10px; cursor: pointer;
+    transition: border-color var(--duration-quick) var(--ease-in-out),
+      background-color var(--duration-quick) var(--ease-in-out);
+  }
+  button:hover { border-color: var(--accent); background: var(--row-hover); }
+  button:disabled, button:disabled:hover {
+    opacity: 0.35; cursor: default; border-color: var(--panel-border); background: transparent;
+  }
+  button.is-primary { color: var(--accent); border-color: var(--accent); }
+  button.is-big {
+    width: 100%; padding: 9px 10px;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    background: rgba(143, 217, 160, 0.08);
+  }
+  button.is-big:hover { background: rgba(143, 217, 160, 0.14); }
+  button.is-danger { color: var(--bad); border-color: var(--bad); }
+  .row button.half { flex: 1 1 0; }
+  .note { font-size: 11px; color: var(--text-dim); line-height: 1.4; }
+
+  /* -------------------------------------------------------------- the result */
+  .warn-strip {
+    margin-bottom: 10px;
+    padding: 6px 10px;
+    border: 1px solid rgba(214, 178, 94, 0.35);
+    border-left: 3px solid var(--warn);
+    border-radius: 4px;
+    background: rgba(214, 178, 94, 0.07);
+    color: var(--warn);
+    font-size: 12px; line-height: 1.5;
+  }
+  .warn-strip .bad { color: var(--bad); }
+
+  .card {
+    border: 1px solid var(--panel-border);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.025);
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    line-height: 1.5;
+  }
+  .card-title {
+    margin: 0 0 6px;
+    font-size: var(--group-size); font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--accent);
+    display: flex; align-items: baseline; gap: 8px;
+  }
+  .card-title.bad { color: var(--bad); }
+  .card-title .count {
+    margin-left: auto; font-weight: 400; letter-spacing: 0;
+    text-transform: none; font-size: 11px; color: var(--text-dim);
+  }
+  .is-fresh .card, .is-fresh .warn-strip {
+    animation: card-in var(--duration-slow) var(--ease-smooth-out) both;
+    animation-delay: calc(var(--i, 0) * var(--duration-stagger));
+  }
+  @keyframes card-in {
+    from { opacity: 0; transform: translateY(var(--distance-micro)); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .line { font-size: 12px; }
+  .tone-dim { color: var(--text-dim); }
+  .tone-warn { color: var(--warn); }
+  .tone-bad { color: var(--bad); }
+  .dim { color: var(--text-dim); }
+
+  .identity { display: flex; align-items: baseline; gap: 10px; }
+  .identity .big { font-size: var(--section-title-size); font-weight: 700; }
+  .identity .weight { margin-left: auto; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  .tile {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 6px;
+    padding: 6px 6px 6px 8px;
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    background: var(--field-bg);
+    transition: background-color var(--duration-quick) var(--ease-in-out);
+  }
+  .tile:hover { background: var(--row-hover); }
+  .tile-slot {
+    grid-column: 1;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--text-dim);
+  }
+  .tile-name {
+    grid-column: 1; font-size: 12.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tile-name.is-none { color: var(--text-dim); font-style: italic; }
+  .tile-meta { grid-column: 1; font-size: 11px; color: var(--text-dim); }
+  .tile .next {
+    grid-column: 2; grid-row: 1 / span 3; align-self: center;
+    padding: 3px 8px; font-size: 11px;
+  }
+
+  .hair { display: flex; align-items: center; gap: 10px; }
+  .swatch-big {
+    width: 34px; height: 34px; flex: none;
+    border-radius: 4px; border: 1px solid var(--panel-border);
+  }
+  .hair .name { font-size: var(--section-title-size); font-weight: 700; }
+
+  .kv {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    column-gap: 14px; row-gap: 1px;
+  }
+  .kv-row {
+    display: flex; align-items: baseline; gap: 6px;
+    padding: 1px 0; min-width: 0;
+    border-bottom: 1px solid rgba(160, 230, 185, 0.06);
+  }
+  .kv-key {
+    flex: 1 1 auto; min-width: 0; color: var(--text-dim); font-size: 12px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .kv-val { flex: none; }
+  .tag { font-size: 10px; color: var(--warn); margin-left: 4px; }
+  .chip {
+    display: inline-block; width: 10px; height: 10px; vertical-align: -1px;
+    border-radius: 2px; border: 1px solid var(--panel-border); margin-right: 4px;
+  }
+  .preset-line { font-size: 12px; word-break: break-all; }
+
+  /* -------------------------------------------------------------- the footer */
+  #footer {
+    position: relative;
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--panel-border);
+  }
+  #footer .label { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+  #saveName { flex: 1 1 auto; max-width: 340px; }
+  #footer .spacer { flex: 1 1 auto; }
+  #hotkeyhint { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+
+  /* The "already exists" question (D111): a bar that rises over the bottom
+     of both panes, just above the name it is about. */
+  #confirm {
+    position: absolute; left: 14px; right: 14px; bottom: calc(100% + 8px);
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px;
+    background: rgb(16, 28, 22);
+    border: 1px solid var(--panel-border);
+    border-left: 3px solid var(--bad);
+    border-radius: 5px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    opacity: 0; transform: translateY(var(--distance-base));
+    pointer-events: none;
+    transition: opacity var(--duration-quick) var(--ease-smooth-out),
+      transform var(--duration-quick) var(--ease-smooth-out);
+  }
+  #confirm.is-open {
+    opacity: 1; transform: none; pointer-events: auto;
+    transition-duration: var(--duration-fast);
+  }
+  .confirm-text { flex: 1 1 auto; min-width: 0; line-height: 1.45; }
+  .confirm-text b { font-size: var(--section-title-size); }
+  .confirm-text .dim { font-size: 12px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #panel, .is-fresh .card, .is-fresh .warn-strip { animation: none; }
+    #confirm { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div id="panel">
+  <div id="titlebar">
+    <h1>Likeness</h1>
+    <span id="version"></span>
+    <span id="status" class="is-wait">Waiting.</span>
+  </div>
+
+  <div id="panes">
+    <div id="input" class="pane">
+      <div class="group-heading"><span class="step">1</span>Describe<span id="parsermode" class="hint"></span></div>
+      <textarea id="describe" class="area" spellcheck="false" placeholder="Describe the character in plain words, e.g.: nord woman, long blond hair, blue eyes, strong jaw, pale skin, light freckles"></textarea>
+      <div class="row">
+        <button id="parse" class="half">Parse Description</button>
+        <button id="random" class="half">Random</button>
+      </div>
+
+      <div class="group-heading group-gap"><span class="step">2</span>What was understood<span class="hint">editable</span></div>
+      <textarea id="spec" class="area" spellcheck="false" placeholder="Attribute spec (JSON) - see Likeness_Spec.json"></textarea>
+      <input id="adjust" class="field" type="text" spellcheck="false"
+             placeholder="Adjust, e.g.: stronger jaw, even longer hair">
+      <div class="row">
+        <button id="delta" class="half">Apply Delta</button>
+        <button id="undo" class="half" disabled>Undo</button>
+      </div>
+
+      <button id="generate" class="is-primary is-big group-gap">Generate Preset</button>
+    </div>
+
+    <div id="result" class="pane">
+      <div class="card">
+        <div class="card-title">Likeness</div>
+        <div class="line dim">No preset generated yet. Edit the spec and press Generate. The preset is written to RaceMenu's preset list as "Likeness_Resolved" - load it from the Presets tab. It is temporary: Likeness deletes it when RaceMenu closes. Use Adjust for a short refinement phrase instead of retyping the whole description, Undo to step back a change, and Save As to keep a preset under a name you choose.</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="footer">
+    <div id="confirm" role="alertdialog" aria-labelledby="confirm-title">
+      <div class="confirm-text">
+        <b id="confirm-title">Preset already exists</b><br>
+        <span class="dim">A preset named "<span id="confirm-name"></span>" is already in RaceMenu's preset list. Nothing was saved.</span>
+      </div>
+      <button id="overwrite" class="is-danger">Overwrite it</button>
+      <button id="rename">Choose another name</button>
+    </div>
+    <span class="label">Preset name</span>
+    <input id="saveName" class="field" type="text" spellcheck="false" placeholder="Preset name (optional)">
+    <button id="saveas" class="is-primary">Save As</button>
+    <span class="spacer"></span>
+    <span id="hotkeyhint"></span>
+    <button id="close">Close</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+var specBox = document.getElementById("spec");
+var statusBox = document.getElementById("status");
+var resultBox = document.getElementById("result");
+var confirmBox = document.getElementById("confirm");
+var specTouched = false;
+var applying = false;
+// A Next sent to the plugin and not answered yet (LikenessOnNext).
+var nextPending = false;
+// The Save As waiting for the player's answer when its name already exists
+// (D111): { spec, name }. Nothing is written until Overwrite is pressed.
+var pendingSave = null;
+
+// Page -> plugin. One page serves two backends, and the call names are the
+// same on both (the plugin registers them by name):
+//   Prisma UI    installs each name as a global function; window[name](text).
+//   Magelight UI installs them the same way, and also takes the call through
+//                its own page object: window.magelight.send(name, text). That
+//                is the way used when the global is not there (yet).
+function bridge(name, arg) {
+  var fn = window[name];
+  if (typeof fn === "function") {
+    fn(arg || "");
+    return true;
+  }
+  if (window.magelight && typeof window.magelight.send === "function") {
+    window.magelight.send(name, arg || "");
+    return true;
+  }
+  return false;
+}
+
+// cls: "" (in progress), "ok" or "error", as before the two-pane layout.
+function setStatus(text, cls) {
+  statusBox.textContent = text;
+  statusBox.className = cls === "error" ? "is-bad" : (cls === "ok" ? "" : "is-wait");
+}
+
+function esc(value) {
+  return String(value === undefined || value === null ? "" : value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// The result pane, with the cards fading in one after another.
+function showResult(html) {
+  resultBox.innerHTML = html;
+  resultBox.classList.remove("is-fresh");
+  void resultBox.offsetWidth;
+  resultBox.classList.add("is-fresh");
+  resultBox.scrollTop = 0;
+}
+
+function card(index, title, body, titleClass, count) {
+  return "<div class=\"card\" style=\"--i:" + index + "\"><div class=\"card-title" +
+    (titleClass ? " " + titleClass : "") + "\">" + esc(title) +
+    (count ? "<span class=\"count\">" + esc(count) + "</span>" : "") +
+    "</div>" + body + "</div>";
+}
+
+function openConfirm(name) {
+  document.getElementById("confirm-name").textContent = name;
+  confirmBox.classList.add("is-open");
+}
+
+function closeConfirm() {
+  confirmBox.classList.remove("is-open");
+}
+
+specBox.addEventListener("input", function () { specTouched = true; });
+
+// T010: Ultralight does not perform the default newline edit when Enter
+// is pressed inside a textarea, which makes hand-editing the spec JSON
+// impossible. Insert the newline manually. If the key event never
+// reaches the view (game-side routing), this handler simply never fires.
+["describe", "spec"].forEach(function (id) {
+  var box = document.getElementById(id);
+  box.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Enter") { return; }
+    ev.preventDefault();
+    var start = box.selectionStart;
+    var end = box.selectionEnd;
+    box.value = box.value.slice(0, start) + "\n" + box.value.slice(end);
+    box.selectionStart = box.selectionEnd = start + 1;
+    box.dispatchEvent(new Event("input"));
+  });
+});
+
+var parsing = false;
+var undoBtn = document.getElementById("undo");
+
+// Fase 8 - undo the last PROGRAMMATIC spec replacement (Parse, Delta or
+// Next). The native <textarea> already gives Ctrl+Z for manual typing (that
+// undo stack is separate and untouched here) - this button covers what
+// native undo does NOT: a full .value assignment from the plugin does
+// not enter the browser's own undo history.
+var specHistory = [];
+
+function pushSpecHistory() {
+  specHistory.push(specBox.value);
+  if (specHistory.length > 20) { specHistory.shift(); }
+}
+
+undoBtn.addEventListener("click", function () {
+  if (!specHistory.length) { return; }
+  specBox.value = specHistory.pop();
+  specTouched = true;
+  undoBtn.disabled = specHistory.length === 0;
+  setStatus("Undid last change.", "");
+});
+
+document.getElementById("parse").addEventListener("click", function () {
+  if (parsing) { return; }
+  var text = document.getElementById("describe").value;
+  if (!text.replace(/\s/g, "").length) {
+    setStatus("Describe the character first.", "error");
+    return;
+  }
+  if (!bridge("LikenessParse", text)) {
+    setStatus("Bridge not ready (LikenessParse missing).", "error");
+    return;
+  }
+  parsing = true;
+  // T009b: the llm backend can take from a few seconds to tens of seconds
+  // (a local server's first request after startup pays model-load time on
+  // top of generation time). A round without this guard let Generate fire
+  // WHILE the parse was still in flight, silently applying whatever the
+  // spec editor held before the parse (stale content) instead of the
+  // parser's result. Disabling Generate for the duration closes that gap.
+  document.getElementById("generate").disabled = true;
+  undoBtn.disabled = true;
+  setStatus("Parsing description... (this can take a while on the llm " +
+    "backend's first request - Generate is disabled until it returns)", "");
+});
+
+// "Random preset" - no text needed. Delivered through the same
+// LikenessOnParsed handler as Parse Description (mode "random" instead of
+// "rules"/"llm") - fills the spec editor, still reviewed before Generate.
+document.getElementById("random").addEventListener("click", function () {
+  if (parsing) { return; }
+  if (!bridge("LikenessRandom", "")) {
+    setStatus("Bridge not ready (LikenessRandom missing).", "error");
+    return;
+  }
+  parsing = true;
+  document.getElementById("generate").disabled = true;
+  undoBtn.disabled = true;
+  setStatus("Rolling a random preset...", "");
+});
+
+// Fase 8 - short adjustment phrase merged onto the CURRENT spec (not a
+// fresh replacement). Same in-flight guard as Parse Description - the
+// llm backend can take just as long here.
+document.getElementById("delta").addEventListener("click", function () {
+  if (parsing) { return; }
+  var text = document.getElementById("adjust").value;
+  if (!text.replace(/\s/g, "").length) {
+    setStatus("Type an adjustment first.", "error");
+    return;
+  }
+  var envelope = JSON.stringify({ delta: text, baseSpec: specBox.value });
+  if (!bridge("LikenessDelta", envelope)) {
+    setStatus("Bridge not ready (LikenessDelta missing).", "error");
+    return;
+  }
+  parsing = true;
+  document.getElementById("generate").disabled = true;
+  undoBtn.disabled = true;
+  setStatus("Applying adjustment...", "");
+});
+
+// Called by the plugin when the parser finishes. Fills the spec editor -
+// the human reviews it, then presses Generate (spec stays editable).
+window.LikenessOnParsed = function (argJson) {
+  parsing = false;
+  document.getElementById("generate").disabled = false;
+  undoBtn.disabled = specHistory.length === 0;
+  if (confirmBox.classList.contains("is-open")) {
+    closeConfirm();
+    pendingSave = null;
+  }
+  var data;
+  try {
+    data = JSON.parse(argJson);
+  } catch (err) {
+    setStatus("Parser payload was not valid JSON.", "error");
+    bridge("LikenessLog", "js-error: OnParsed payload not JSON: " + err.message);
+    return;
+  }
+  var isDelta = /-delta$/.test(data.mode || "");
+  var isRandom = data.mode === "random";
+  if (!data.ok) {
+    setStatus("Parser (" + (data.mode || "?") + ") failed: " +
+      (data.error || "unknown error"), "error");
+    // Unmissable, not just the status line: the spec box still holds
+    // whatever it had before this Parse (untouched) - a T009b round proved
+    // that's easy to miss and led to Generate running on stale content.
+    showResult(card(0, (isDelta ? "Delta" : "Parse") + " failed (" + data.mode + ")",
+      "<div class=\"line tone-bad\">" + esc(data.error || "unknown error") + "</div>" +
+      "<div class=\"line dim\">The spec editor (step 2) was NOT changed - it still " +
+      "holds whatever was there before this " + (isDelta ? "adjustment" : "parse") +
+      ". Fix the problem above and try again before pressing Generate.</div>", "bad"));
+    return;
+  }
+  // Undo covers this overwrite - snapshot BEFORE replacing (Fase 8).
+  pushSpecHistory();
+  undoBtn.disabled = false;
+  specBox.value = data.spec || "";
+  specTouched = true;
+  var notes = data.notes || [];
+  var kindLabel = isDelta ? "Adjusted" : (isRandom ? "Random" : "Parsed");
+  var body = "<div class=\"line\">Spec " + (isDelta ? "updated" : "filled") +
+    " in step 2 - review it, tweak if needed, then press Generate " +
+    "Preset (or Undo to step back).</div>";
+  for (var n = 0; n < notes.length; n++) {
+    body += "<div class=\"line dim\">" + esc(notes[n]) + "</div>";
+  }
+  showResult(card(0, kindLabel + " (" + data.mode + ")", body));
+  setStatus((isDelta ? "Adjustment applied (" :
+    (isRandom ? "Random preset rolled (" : "Description parsed (")) +
+    data.mode + " mode).", "ok");
+};
+
+document.getElementById("generate").addEventListener("click", function () {
+  // Belt and suspenders: the button is disabled while parsing (above), but
+  // guard the click handler too in case a click landed just before the
+  // disable took effect (T009b race condition, D015). Shares "applying"
+  // with Save As (Fase 8) - only one write pipeline runs at a time.
+  if (applying || parsing || nextPending) { return; }
+  // A round on 2026-08-10 generated a preset from the spec exactly as
+  // loaded on open (untouched by any parse), while the Describe box still
+  // held text the player believed had already been parsed - the click on
+  // Parse Description never reached the bridge (a known focus-sharing
+  // issue with a third-party Prisma UI panel, or simply a missed click).
+  // specTouched stays false until a parse/delta succeeds or the spec box
+  // is hand-edited, so this combination - unparsed text sitting in
+  // Describe, spec still pristine - is the exact confusable state. An
+  // empty Describe box with an untouched spec is a legitimate shortcut
+  // (regenerate the loaded file/sample as-is) and is not blocked.
+  var describeText = document.getElementById("describe").value;
+  if (!specTouched && describeText.replace(/\s/g, "").length) {
+    setStatus("The Describe box has text that was never parsed - the spec " +
+      "in step 2 is still the one loaded when the panel opened, unrelated to " +
+      "what you typed. Click Parse Description first, or clear the " +
+      "Describe box if you really mean to generate the spec exactly as " +
+      "shown.", "error");
+    return;
+  }
+  var text = specBox.value;
+  try {
+    JSON.parse(text);
+  } catch (err) {
+    setStatus("Spec is not valid JSON: " + err.message, "error");
+    return;
+  }
+  if (!bridge("LikenessApply", text)) {
+    setStatus("Bridge not ready (LikenessApply missing).", "error");
+    return;
+  }
+  applying = true;
+  document.getElementById("saveas").disabled = true;
+  setStatus("Generating...", "");
+});
+
+// Fase 8 - write the current spec to a PERMANENTLY named preset (does not
+// get overwritten by the next Generate). Name is sanitized on the C++
+// side (Core/PresetNaming) - never trust it here.
+document.getElementById("saveas").addEventListener("click", function () {
+  if (applying || parsing || nextPending) { return; }
+  // Same guard as Generate above, same reason - Save As writes specBox.value
+  // just as directly.
+  var describeTextForSave = document.getElementById("describe").value;
+  if (!specTouched && describeTextForSave.replace(/\s/g, "").length) {
+    setStatus("The Describe box has text that was never parsed - the spec " +
+      "in step 2 is still the one loaded when the panel opened, unrelated to " +
+      "what you typed. Click Parse Description first, or clear the " +
+      "Describe box if you really mean to save the spec exactly as shown.",
+      "error");
+    return;
+  }
+  var text = specBox.value;
+  try {
+    JSON.parse(text);
+  } catch (err) {
+    setStatus("Spec is not valid JSON: " + err.message, "error");
+    return;
+  }
+  closeConfirm();
+  var name = document.getElementById("saveName").value;
+  sendSave(text, name, false);
+});
+
+// One Save As request. overwrite=false: an existing name comes back as
+// stage "exists" and nothing is written; the page then asks.
+function sendSave(spec, name, overwrite) {
+  pendingSave = { spec: spec, name: name };
+  var envelope = JSON.stringify({ spec: spec, name: name, overwrite: overwrite });
+  if (!bridge("LikenessSaveAs", envelope)) {
+    pendingSave = null;
+    setStatus("Bridge not ready (LikenessSaveAs missing).", "error");
+    return;
+  }
+  applying = true;
+  document.getElementById("generate").disabled = true;
+  document.getElementById("saveas").disabled = true;
+  setStatus(overwrite ? "Overwriting..." : "Saving...", "");
+}
+
+document.getElementById("overwrite").addEventListener("click", function () {
+  if (applying || parsing || !pendingSave) { return; }
+  closeConfirm();
+  sendSave(pendingSave.spec, pendingSave.name, true);
+});
+
+document.getElementById("rename").addEventListener("click", function () {
+  closeConfirm();
+  pendingSave = null;
+  setStatus("Choose another name for the preset, then press Save As.", "");
+  var field = document.getElementById("saveName");
+  field.focus();
+  field.select();
+});
+
+// "Next match" (B3, B21): asks the plugin for the spec with the next ranked
+// candidate in one head-part slot (the API's PlanNext, on the spec in the
+// editor and the result on screen), then generates through the same button
+// as always. The result pane is rebuilt on every result, so the click is
+// caught on the pane itself.
+resultBox.addEventListener("click", function (ev) {
+  var btn = ev.target;
+  if (!btn || !btn.getAttribute || !btn.getAttribute("data-slot")) { return; }
+  if (applying || parsing || nextPending) { return; }
+  try {
+    JSON.parse(specBox.value);
+  } catch (err) {
+    setStatus("Spec is not valid JSON: " + err.message, "error");
+    return;
+  }
+  var envelope = JSON.stringify({ spec: specBox.value, slot: btn.getAttribute("data-slot") });
+  if (!bridge("LikenessNext", envelope)) {
+    setStatus("Bridge not ready (LikenessNext missing).", "error");
+    return;
+  }
+  nextPending = true;
+  setStatus("Next match...", "");
+});
+
+// The plugin's answer to Next: { ok, why, slot, pick, spec }.
+window.LikenessOnNext = function (argJson) {
+  nextPending = false;
+  var data;
+  try {
+    data = JSON.parse(argJson);
+  } catch (err) {
+    setStatus("Next payload was not valid JSON.", "error");
+    bridge("LikenessLog", "js-error: OnNext payload not JSON: " + err.message);
+    return;
+  }
+  if (!data.ok) {
+    var why = {
+      "unknown-slot": "is not in the result on screen - press Generate first.",
+      "no-next": "has no other match.",
+      "invalid-spec": "cannot move: the spec is not valid JSON."
+    }[data.why];
+    setStatus("Next: " + (data.slot || "that part") + " " +
+      (why || "failed (" + data.why + ")."), "error");
+    return;
+  }
+  pushSpecHistory();
+  undoBtn.disabled = false;
+  specBox.value = data.spec;
+  specTouched = true;
+  document.getElementById("generate").click();
+};
+
+document.getElementById("close").addEventListener("click", function () {
+  bridge("LikenessClose", "button");
+});
+
+// The overlay hotkey, as the keyCodes C++ sends in LikenessOnOpen. While the
+// panel is open the page has the keyboard, so the game never sees the
+// hotkey; the page closes on it itself, like Escape. numpadKeyCodes match
+// only a press on the numpad (NumLock off: Numpad 2 reports Down).
+var hotkeyKeyCodes = [];
+var hotkeyNumpadKeyCodes = [];
+
+// Escape closes the panel. Matched by keyCode first (27): on Magelight the
+// page gets Escape as a key because the plugin set the escape capture, and
+// the key name is not always filled in there. Capture phase, so no field of
+// the page sees the key first. One handler, one close per press (auto-repeat
+// is ignored); on Magelight the host does not also leave UI mode, since the
+// capture keeps Escape for the page.
+document.addEventListener("keydown", function (ev) {
+  if (ev.repeat) { return; }
+  if (ev.keyCode === 27 || ev.key === "Escape") {
+    ev.preventDefault();
+    bridge("LikenessClose", "escape");
+    return;
+  }
+  // The hotkey closes from any field too, and never types into it.
+  if (hotkeyKeyCodes.indexOf(ev.keyCode) !== -1 ||
+      (ev.location === 3 && hotkeyNumpadKeyCodes.indexOf(ev.keyCode) !== -1)) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    bridge("LikenessClose", "hotkey");
+  }
+}, true);
+
+// Forward page errors into Likeness.log - the log is the only offline
+// diagnostic for the view (render is only checked in the in-game test).
+window.onerror = function (message, source, line) {
+  bridge("LikenessLog", "js-error: " + message + " at " + source + ":" + line);
+};
+
+// ------------------------------------------------------- the result sections
+
+// The sections come from the plugin (the API's SectionsFromPayload, the same
+// as the Lifecast's summary); the page only lays them out. Lines whose text
+// does not have the expected shape are shown as they are.
+
+function linesBody(sec) {
+  var tone = sec.tone && sec.tone !== "normal" && sec.tone !== "good" ? " tone-" + sec.tone : "";
+  var html = "";
+  for (var i = 0; i < sec.lines.length; i++) {
+    html += "<div class=\"line" + tone + "\">" + esc(sec.lines[i]) + "</div>";
+  }
+  return html;
+}
+
+// "Nord / female / weight 40"
+function identityBody(sec) {
+  var m = /^(.*) \/ (.*) \/ weight (.*)$/.exec(sec.lines[0] || "");
+  if (!m) { return linesBody(sec); }
+  return "<div class=\"identity\"><span class=\"big\">" + esc(m[1]) + "</span>" +
+    "<span class=\"dim\">" + esc(m[2]) + "</span><span class=\"weight\">" +
+    "<span class=\"dim\">weight</span> " + esc(m[3]) + "</span></div>";
+}
+
+function partsBody(sec) {
+  var parts = sec.parts || [];
+  if (!parts.length) { return "<div class=\"line dim\">none</div>"; }
+  var html = "<div class=\"tiles\">";
+  for (var i = 0; i < parts.length; i++) {
+    var p = parts[i];
+    var blank = p.source === "blank";
+    var meta = blank ? "removed: the blank option" : p.source;
+    if (p.hasNext) {
+      meta += " - match " + ((p.chosen || 0) + 1) + " of " + p.candidates;
+    }
+    html += "<div class=\"tile\"><span class=\"tile-slot\">" + esc(p.slot) + "</span>" +
+      "<span class=\"tile-name" + (blank ? " is-none" : "") + "\" title=\"" +
+      esc(p.editorID) + "\">" + esc(p.editorID) + "</span>" +
+      "<span class=\"tile-meta\">" + esc(meta) + "</span>" +
+      (p.hasNext ? "<button class=\"next\" data-slot=\"" + esc(p.slot) +
+        "\" title=\"Next match\">Next</button>" : "") +
+      "</div>";
+  }
+  return html + "</div>";
+}
+
+// "Blond #C9B27A"
+function hairBody(sec) {
+  var m = /^(.*) #([0-9A-Fa-f]{6})$/.exec(sec.lines[0] || "");
+  if (!m) { return linesBody(sec); }
+  return "<div class=\"hair\"><span class=\"swatch-big\" style=\"background:#" + m[2] +
+    "\"></span><div><div class=\"name\">" + esc(m[1]) + "</div>" +
+    "<div class=\"dim\">#" + esc(m[2]) + "</div></div></div>";
+}
+
+function kvRow(key, val) {
+  return "<div class=\"kv-row\"><span class=\"kv-key\" title=\"" + esc(key) + "\">" +
+    esc(key) + "</span><span class=\"kv-val\">" + val + "</span></div>";
+}
+
+// Shape "axis = v"; extended "slider = v (estimated)"; tints
+// "category index 3, #FFE8DCD0" (ARGB).
+function kvBody(sec) {
+  var html = "<div class=\"kv\">";
+  for (var i = 0; i < sec.lines.length; i++) {
+    var line = sec.lines[i];
+    var m;
+    if (sec.key === "extended" && (m = /^(.*) = (\S+) \((.*)\)$/.exec(line))) {
+      html += kvRow(m[1], esc(m[2]) + "<span class=\"tag\">" + esc(m[3]) + "</span>");
+    } else if (sec.key === "tints" && (m = /^(.*) index (\S+), #([0-9A-Fa-f]*)$/.exec(line))) {
+      var rgb = m[3].length >= 6 ? m[3].slice(-6) : "";
+      html += kvRow(m[1], (rgb ? "<span class=\"chip\" style=\"background:#" + rgb +
+        "\"></span>" : "") + "index " + esc(m[2]) + ", #" + esc(m[3]));
+    } else if ((m = /^(.*) = (.*)$/.exec(line))) {
+      html += kvRow(m[1], esc(m[2]));
+    } else {
+      html += "<div class=\"line\">" + esc(line) + "</div>";
+    }
+  }
+  return html + "</div>";
+}
+
+function presetBody(sec) {
+  return "<div class=\"preset-line\">" + esc(sec.lines[0] || "") + "</div>" +
+    "<div class=\"note\">Load it from RaceMenu's Presets tab to see the face.</div>";
+}
+
+function renderSections(sections) {
+  var html = "";
+  var unresolvedCount = 0;
+  var strip = "";
+  for (var s = 0; s < sections.length; s++) {
+    if (sections[s].key === "unmatched") {
+      var words = sections[s].lines.slice();
+      var more = words.length && words[words.length - 1] === "...";
+      if (more) { words.pop(); }
+      strip = sections[s].title + ": " + words.join(", ") + (more ? ", ..." : "");
+    }
+    if (sections[s].key === "unresolved") { unresolvedCount = sections[s].lines.length; }
+  }
+  if (strip || unresolvedCount) {
+    html += "<div class=\"warn-strip\" style=\"--i:0\">" + esc(strip) +
+      (strip && unresolvedCount ? "<br>" : "") +
+      (unresolvedCount ? "<span class=\"bad\">" + unresolvedCount + " attribute" +
+        (unresolvedCount === 1 ? "" : "s") + " unresolved - see Unresolved below.</span>" : "") +
+      "</div>";
+  }
+  var index = 1;
+  for (var i = 0; i < sections.length; i++) {
+    var sec = sections[i];
+    if (!sec.lines) { sec.lines = []; }
+    var body;
+    var count = "";
+    switch (sec.key) {
+      case "unmatched": continue;
+      case "identity": body = identityBody(sec); break;
+      case "parts":
+        body = partsBody(sec);
+        for (var k = 0; k < (sec.parts || []).length; k++) {
+          if (sec.parts[k].hasNext) { count = "Next re-generates with the next match"; break; }
+        }
+        break;
+      case "hairColor": body = hairBody(sec); break;
+      case "shape":
+        body = kvBody(sec);
+        count = sec.lines.length + (sec.lines.length === 1 ? " axis" : " axes");
+        break;
+      case "extended":
+        body = kvBody(sec);
+        count = sec.lines.length + " marked";
+        break;
+      case "tints": body = kvBody(sec); break;
+      case "preset": body = presetBody(sec); break;
+      default: body = linesBody(sec);
+    }
+    html += card(index++, sec.title, body, sec.tone === "bad" ? "bad" : "", count);
+  }
+  showResult(html);
+}
+
+// ---------------------------------------------------------------- C++ -> JS
+
+// Called by the plugin on every menu open. Payload:
+// { version, hotkeyName, hotkeyKeyCodes, hotkeyNumpadKeyCodes, parserMode,
+//   specJson, specSource }
+window.LikenessOnOpen = function (argJson) {
+  var data;
+  try {
+    data = JSON.parse(argJson);
+  } catch (err) {
+    bridge("LikenessLog", "js-error: OnOpen payload not JSON: " + err.message);
+    return;
+  }
+  document.getElementById("version").textContent = "v" + (data.version || "?");
+  document.getElementById("hotkeyhint").textContent =
+    data.hotkeyName ? (data.hotkeyName + " toggles") : "";
+  hotkeyKeyCodes = Array.isArray(data.hotkeyKeyCodes) ? data.hotkeyKeyCodes : [];
+  hotkeyNumpadKeyCodes =
+    Array.isArray(data.hotkeyNumpadKeyCodes) ? data.hotkeyNumpadKeyCodes : [];
+  document.getElementById("parsermode").textContent =
+    (data.parserMode || "rules") + " parser";
+  if (!specTouched && data.specJson) {
+    specBox.value = data.specJson;
+  }
+  setStatus(data.specSource === "file"
+    ? "Loaded spec from Likeness_Spec.json."
+    : "Loaded built-in sample spec.", "");
+  // B7: the description field takes the keyboard as soon as the panel opens,
+  // so typing starts without a click.
+  document.getElementById("describe").focus();
+};
+
+// Called by the plugin when the apply pipeline finishes (ok or not). The
+// payload carries "sections", built by the plugin (B21).
+window.LikenessOnResult = function (argJson) {
+  applying = false;
+  document.getElementById("generate").disabled = false;
+  document.getElementById("saveas").disabled = false;
+  var data;
+  try {
+    data = JSON.parse(argJson);
+  } catch (err) {
+    setStatus("Result payload was not valid JSON.", "error");
+    bridge("LikenessLog", "js-error: OnResult payload not JSON: " + err.message);
+    return;
+  }
+
+  if (!data.ok && data.stage === "exists" && pendingSave) {
+    var name = data.name || pendingSave.name;
+    openConfirm(name);
+    setStatus("\"" + name + "\" already exists - overwrite it or choose another name.", "error");
+    return;
+  }
+  closeConfirm();
+  pendingSave = null;
+  if (!data.ok) {
+    setStatus("Failed at stage '" + (data.stage || "?") + "': " +
+      (data.message || "unknown error"), "error");
+    return;
+  }
+  setStatus(data.message || "Preset written.", "ok");
+  renderSections(Array.isArray(data.sections) ? data.sections : []);
+};
+</script>
+</body>
+</html>

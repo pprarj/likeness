@@ -1,0 +1,65 @@
+# Likeness - normalizacao de fim de linha e fidelidade de fixture
+#
+# Motivo: esta instancia tem core.autocrlf=true e este arquivo nao tinha regra
+# de fim de linha nenhuma - so as duas excecoes de fixture, que continuam no
+# fim. Medido em 2026-08-24: 39 dos 144 arquivos rastreados estavam em CRLF na
+# copia de trabalho e 2 em mixed, contra a convencao do projeto da
+# arvore.
+#
+# Este arquivo NAO renormaliza nada: o conteudo no indice ja esta em LF, e por
+# isso "git status" continua limpo depois de acrescenta-lo. O que ele fixa e o
+# que sai na copia de trabalho, aqui e em qualquer clone futuro.
+#
+# Nada aqui atravessa para dentro de plugin-skse/extern: .gitattributes de
+# superprojeto nao vale dentro de submodulo.
+
+# Texto em LF - documento, fonte C++, script, frontend, configuracao
+*.md              text eol=lf
+*.txt             text eol=lf
+*.json            text eol=lf
+*.jsonc           text eol=lf
+*.py              text eol=lf
+*.ps1             text eol=lf
+*.h               text eol=lf
+*.cpp             text eol=lf
+*.html            text eol=lf
+*.in              text eol=lf
+.gitignore        text eol=lf
+.gitattributes    text eol=lf
+.gitmodules       text eol=lf
+
+# Texto em CRLF - exigencia de ferramenta, nao preferencia. O compilador
+# Papyrus e o cmd.exe leem estes; .psc em CRLF e regra do CONVENTIONS.md.
+*.psc             text eol=crlf
+*.bat             text eol=crlf
+
+# Binario - nunca converter, nunca tentar diff de texto
+*.esp             binary
+*.esm             binary
+*.esl             binary
+*.pex             binary
+*.seq             binary
+*.bsa             binary
+*.nif             binary
+*.dds             binary
+*.hkx             binary
+*.fuz             binary
+*.wav             binary
+*.png             binary
+*.jpg             binary
+
+# NAO existe regra generica para *.ini nem para *.jslot neste arquivo, e a
+# ausencia e deliberada: os unicos arquivos dessas extensoes no repositorio sao
+# as fixtures abaixo. Regra generica para elas so poderia brigar com a excecao.
+#
+# As duas linhas seguintes sao as regras originais deste arquivo, preservadas
+# como estavam. Elas ficam no FIM porque regra posterior vence - no topo, com um
+# bloco generico embaixo, uma excecao para de valer em silencio.
+
+# Real RaceMenu-produced .jslot fixtures: byte-for-byte copies used by the
+# round-trip self-test. Never EOL-normalized (the project rules).
+plugin-skse/tests/fixtures/*.jslot -text
+
+# Real RaceMenu.bsa ini fixtures (races.ini, sliders/human.ini) - extracted
+# byte-for-byte, same round-trip-fidelity rule as the .jslot fixtures (D022).
+plugin-skse/tests/fixtures/*.ini -text
